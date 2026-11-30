@@ -42,6 +42,29 @@ Assert-Equal 604800 (ConvertTo-ShutdownSeconds -Amount 168 -Unit Hours) 'Seven d
 Assert-Throws { ConvertTo-ShutdownSeconds -Amount 0 -Unit Minutes } 'Zero is rejected'
 Assert-Throws { ConvertTo-ShutdownSeconds -Amount 1.5 -Unit Hours } 'Fractional input is rejected'
 Assert-Throws { ConvertTo-ShutdownSeconds -Amount 169 -Unit Hours } 'More than seven days is rejected'
+
+$now = New-Object System.DateTime(2026, 11, 30, 13, 20, 0)
+$sameDay = ConvertTo-ShutdownSecondsFromTime -Hour 14 -Minute 0 -Now $now
+Assert-Equal 2400 $sameDay.Seconds 'Future time today resolves to exact seconds'
+Assert-Equal $false $sameDay.IsNextDay 'Future time today is not marked as next day'
+Assert-Equal '2026-11-30 14:00:00' ($sameDay.TargetTime.ToString('yyyy-MM-dd HH:mm:ss')) 'Future time today keeps today date'
+
+$nextDay = ConvertTo-ShutdownSecondsFromTime -Hour 1 -Minute 30 -Now (New-Object System.DateTime(2026, 11, 30, 23, 0, 0))
+Assert-Equal 9000 $nextDay.Seconds 'Past time today rolls over to tomorrow'
+Assert-Equal $true $nextDay.IsNextDay 'Past time today is marked as next day'
+Assert-Equal '2026-12-01 01:30:00' ($nextDay.TargetTime.ToString('yyyy-MM-dd HH:mm:ss')) 'Past time today advances the date by one day'
+
+$exactNow = ConvertTo-ShutdownSecondsFromTime -Hour 13 -Minute 20 -Now $now
+Assert-Equal 86400 $exactNow.Seconds 'Exact current time rolls over to 24 hours later'
+Assert-Equal $true $exactNow.IsNextDay 'Exact current time is marked as next day'
+
+$subSecond = ConvertTo-ShutdownSecondsFromTime -Hour 13 -Minute 21 -Now (New-Object System.DateTime(2026, 11, 30, 13, 20, 59, 700))
+Assert-Equal 1 $subSecond.Seconds 'Sub-second remaining time rounds up to 1 second'
+Assert-Equal $false $subSecond.IsNextDay 'Sub-second remaining time stays on the same day'
+
+Assert-Throws { ConvertTo-ShutdownSecondsFromTime -Hour 24 -Minute 0 -Now $now } 'Hour 24 is rejected'
+Assert-Throws { ConvertTo-ShutdownSecondsFromTime -Hour 12 -Minute 60 -Now $now } 'Minute 60 is rejected'
+
 Assert-Equal '/s /f /t 900 /d p:0:0 /c "Hen gio tat may"' (New-ShutdownArguments -Seconds 900) 'Arguments only contain the validated delay'
 Assert-Throws { New-ShutdownArguments -Seconds 0 } 'Zero seconds is rejected for a schedule'
 

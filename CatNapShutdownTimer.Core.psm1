@@ -24,6 +24,32 @@ function ConvertTo-ShutdownSeconds {
     return [Int64]($Amount * $factor)
 }
 
+function ConvertTo-ShutdownSecondsFromTime {
+    param(
+        [Parameter(Mandatory = $true)] [ValidateRange(0, 23)] [int] $Hour,
+        [Parameter(Mandatory = $true)] [ValidateRange(0, 59)] [int] $Minute,
+        [DateTime] $Now = (Get-Date)
+    )
+
+    $target = New-Object System.DateTime($Now.Year, $Now.Month, $Now.Day, $Hour, $Minute, 0, $Now.Kind)
+    $isNextDay = $false
+    if ($target -le $Now) {
+        $target = $target.AddDays(1)
+        $isNextDay = $true
+    }
+
+    $seconds = [Int64][Math]::Ceiling(($target - $Now).TotalSeconds)
+    if ($seconds -lt 1 -or $seconds -gt $script:MaximumShutdownSeconds) {
+        throw 'Thời gian hẹn giờ không hợp lệ.'
+    }
+
+    return [PSCustomObject]@{
+        Seconds    = $seconds
+        TargetTime = $target
+        IsNextDay  = $isNextDay
+    }
+}
+
 function New-ShutdownArguments {
     param(
         [Parameter(Mandatory = $true)] [Int64] $Seconds
@@ -169,4 +195,4 @@ function Start-ShutdownCommand {
     }
 }
 
-Export-ModuleMember -Function ConvertTo-ShutdownSeconds, New-ShutdownArguments, Start-ShutdownCommand, Get-ShutdownFlowTransition, Invoke-ShutdownFlowTransition
+Export-ModuleMember -Function ConvertTo-ShutdownSeconds, ConvertTo-ShutdownSecondsFromTime, New-ShutdownArguments, Start-ShutdownCommand, Get-ShutdownFlowTransition, Invoke-ShutdownFlowTransition
