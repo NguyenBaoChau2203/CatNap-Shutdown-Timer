@@ -691,7 +691,12 @@ namespace CatNapClay
 }
 
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'CatNapShutdownTimer.Core.psm1') -Force
+if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    Import-Module (Join-Path $PSScriptRoot 'CatNapShutdownTimer.Core.psm1') -Force
+}
+elseif (-not (Get-Command -Name 'ConvertTo-ShutdownSeconds' -ErrorAction SilentlyContinue)) {
+    throw 'Không tìm thấy module CatNapShutdownTimer.Core.psm1.'
+}
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 $script:isBusy = $false
@@ -937,8 +942,8 @@ $form.BackColor = $cCanvas
 $form.Font = $fontRegular
 $form.AccessibleName = 'Ứng dụng hẹn giờ tắt máy'
 
-$icoPath = Join-Path $PSScriptRoot 'assets\CatNapShutdownTimer-Cat.ico'
-if (Test-Path -LiteralPath $icoPath -PathType Leaf) {
+$icoPath = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) { Join-Path $PSScriptRoot 'assets\CatNapShutdownTimer-Cat.ico' } else { $null }
+if ($icoPath -and (Test-Path -LiteralPath $icoPath -PathType Leaf)) {
     try {
         $script:appIcon = New-Object System.Drawing.Icon($icoPath)
         $form.Icon = $script:appIcon
@@ -947,14 +952,60 @@ if (Test-Path -LiteralPath $icoPath -PathType Leaf) {
         $script:appIcon = $null
     }
 }
+else {
+    $entryAssembly = [System.Reflection.Assembly]::GetEntryAssembly()
+    if ($entryAssembly) {
+        $icoStream = $null
+        try {
+            $icoStream = $entryAssembly.GetManifestResourceStream('CatNapShutdownTimer.Cat.ico')
+            if ($icoStream) {
+                $script:appIcon = New-Object System.Drawing.Icon($icoStream)
+                $form.Icon = $script:appIcon
+            }
+        }
+        catch {
+            $script:appIcon = $null
+        }
+        finally {
+            if ($icoStream) {
+                $icoStream.Dispose()
+            }
+        }
+    }
+}
 
-$pngPath = Join-Path $PSScriptRoot 'assets\CatNapShutdownTimer-Cat.png'
-if (Test-Path -LiteralPath $pngPath -PathType Leaf) {
+$pngPath = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) { Join-Path $PSScriptRoot 'assets\CatNapShutdownTimer-Cat.png' } else { $null }
+if ($pngPath -and (Test-Path -LiteralPath $pngPath -PathType Leaf)) {
     try {
         $script:catAvatarImage = [System.Drawing.Image]::FromFile($pngPath)
     }
     catch {
         $script:catAvatarImage = $null
+    }
+}
+else {
+    $entryAssembly = [System.Reflection.Assembly]::GetEntryAssembly()
+    if ($entryAssembly) {
+        $pngStream = $null
+        $rawImg = $null
+        try {
+            $pngStream = $entryAssembly.GetManifestResourceStream('CatNapShutdownTimer.Cat.png')
+            if ($pngStream) {
+                $rawImg = [System.Drawing.Image]::FromStream($pngStream)
+                $script:catAvatarImage = New-Object System.Drawing.Bitmap($rawImg)
+            }
+        }
+        catch {
+            $script:catAvatarImage = $null
+        }
+        finally {
+            if ($rawImg) {
+                $rawImg.Dispose()
+            }
+            if ($pngStream) {
+                $pngStream.Dispose()
+            }
+        }
     }
 }
 
