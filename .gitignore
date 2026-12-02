@@ -1,5 +1,7 @@
 # Generated release artifacts
 *.zip
+dist/
+*.exe
 
 # Runtime and diagnostic files
 *.log
